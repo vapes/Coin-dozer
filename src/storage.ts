@@ -1,10 +1,12 @@
 import { CONFIG } from './config';
-import type { Pose } from './physics';
+import type { PieceSave } from './pieces';
 
 export interface SaveState {
   balance: number;
   won: number;
-  coins: Pose[];
+  dropped?: number;
+  meter?: number;
+  pieces: PieceSave;
 }
 
 export function loadState(): SaveState | null {
@@ -12,7 +14,7 @@ export function loadState(): SaveState | null {
     const raw = localStorage.getItem(CONFIG.storageKey);
     if (!raw) return null;
     const s = JSON.parse(raw) as SaveState;
-    if (typeof s.balance !== 'number' || !Array.isArray(s.coins)) return null;
+    if (typeof s.balance !== 'number' || typeof s.pieces !== 'object' || !s.pieces) return null;
     return s;
   } catch {
     return null;

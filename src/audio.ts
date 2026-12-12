@@ -5,6 +5,7 @@ export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private last = 0;
+  private lastWin = 0;
 
   unlock(): void {
     if (!this.ctx) {
@@ -41,23 +42,37 @@ export class Sound {
     }
   }
 
-  /** Short rising chime when coins fall off the front edge. */
-  win(): void {
+  /** Short rising chime when a coin falls off the front edge; pitch climbs with the combo. */
+  win(combo = 0): void {
+    const now = performance.now();
+    if (now - this.lastWin < 60) return;
+    this.lastWin = now;
+    const up = Math.pow(2, Math.min(combo, 12) / 12);
+    this.arp([1320 * up, 1760 * up, 2640 * up], 'triangle', 0.05, 0.18, 0.25);
+  }
+
+  /** Prize fanfare (also used when a bonus starts). */
+  fanfare(): void {
+    this.arp([523, 659, 784, 1047, 1319, 1568], 'square', 0.07, 0.09, 0.35);
+  }
+
+  private arp(freqs: number[], type: OscillatorType, step: number, vol: number, len: number): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master || ctx.state !== 'running') return;
+    const out = this.master;
+    if (!ctx || !out || ctx.state !== 'running') return;
     const t = ctx.currentTime;
-    [1320, 1760, 2640].forEach((f, i) => {
+    freqs.forEach((f, i) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = type;
       osc.frequency.value = f;
-      const s = t + i * 0.05;
+      const s = t + i * step;
       g.gain.setValueAtTime(0, s);
-      g.gain.linearRampToValueAtTime(0.18, s + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, s + 0.25);
-      osc.connect(g).connect(this.master!);
+      g.gain.linearRampToValueAtTime(vol, s + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + len);
+      osc.connect(g).connect(out);
       osc.start(s);
-      osc.stop(s + 0.3);
+      osc.stop(s + len + 0.05);
     });
   }
 }

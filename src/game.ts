@@ -1,19 +1,27 @@
 import * as THREE from 'three';
 import { Sound } from './audio';
-import { Coins } from './coins';
+import { BONUS_NAMES, BonusDirector, type BonusId } from './bonus';
 import { CONFIG } from './config';
 import { Hud } from './hud';
+import { PRIZE_IDS, randomPrize, type KindId } from './kinds';
 import { Physics } from './physics';
+import { Pieces } from './pieces';
+import { Rewards } from './rewards';
 import { Stage } from './scene';
+import { Sparks } from './sparks';
 import { loadState, saveState } from './storage';
 
-/** Composition root: physics + rendering + input + score. */
+/** Composition root: physics + rendering + input + score + bonuses. */
 export class Game {
-  private readonly coins: Coins;
+  private readonly pieces: Pieces;
   private readonly sound = new Sound();
+  private readonly sparks: Sparks;
+  private readonly bonus: BonusDirector;
+  private readonly rewards: Rewards;
   private readonly marker: THREE.Mesh;
   private balance: number = CONFIG.start.balance;
   private won = 0;
+  private dropped = 0;
   private acc = 0;
   private lastFrame = 0;
   private lastDrop = 0;
@@ -22,22 +30,36 @@ export class Game {
   private markerFlash = 0;
 
   constructor(private readonly stage: Stage, private readonly physics: Physics, private readonly hud: Hud) {
-    this.coins = new Coins(physics, stage.scene);
+    this.pieces = new Pieces(physics, stage.scene);
+    this.sparks = new Sparks(stage.scene);
+    this.bonus = new BonusDirector({
+      dropFree: (kind, x) => { this.pieces.drop(kind, x); },
+      setBoost: on => physics.setBoost(on),
+      started: id => this.onBonus(id),
+      meter: f => hud.setMeter(f),
+    });
+    this.rewards = new Rewards({
+      stage, hud, sound: this.sound, sparks: this.sparks, bonus: this.bonus,
+      credit: v => this.credit(v),
+    });
     this.marker = this.makeMarker();
   }
 
   /** Restores the saved table or builds a fresh one and lets it settle. */
   start(): void {
     const saved = loadState();
-    if (saved && saved.coins.length > 0) {
+    if (saved && Object.values(saved.pieces).some(p => p && p.length > 0)) {
       this.balance = saved.balance;
       this.won = saved.won;
-      for (const pose of saved.coins) this.coins.add(pose);
+      this.dropped = saved.dropped ?? 0;
+      this.pieces.load(saved.pieces);
+      this.bonus.meter = saved.meter ?? 0;
       this.settle(30);
     } else {
-      this.coins.scatter(CONFIG.start.tableCoins);
+      const prizes: KindId[] = Array.from({ length: CONFIG.prizes.startCount }, (_, i) => PRIZE_IDS[i % 2]);
+      this.pieces.scatter(CONFIG.start.tableCoins, prizes);
       this.settle(CONFIG.start.settleSteps);
-      this.won = 0; // coins pushed off while settling are not the player's
+      this.bonus.meter = 0;
     }
     this.hud.setBalance(this.balance);
     this.hud.setWon(this.won);
@@ -53,8 +75,8 @@ export class Game {
 
   private settle(steps: number): void {
     for (let i = 0; i < steps; i++) this.physics.step();
-    this.coins.collectFallen(() => {});
-    this.coins.sync();
+    this.pieces.collectFallen(() => {}); // pushed off while settling: not the player's
+    this.pieces.sync();
   }
 
   private bindInput(): void {
@@ -81,15 +103,33 @@ export class Game {
 
   dropAt(x: number): boolean {
     const now = performance.now();
-    if (this.balance <= 0 || this.coins.full || now - this.lastDrop < CONFIG.drop.cooldownMs) return false;
+    if (this.balance <= 0 || this.pieces.full('coin') || now - this.lastDrop < CONFIG.drop.cooldownMs) return false;
     this.lastDrop = now;
     this.balance--;
     this.hud.setBalance(this.balance);
     this.hud.hideHint();
-    this.coins.drop(x);
+    this.pieces.drop('coin', x);
     this.markerX = x;
     this.markerFlash = 1;
+    this.dropped++;
+    const pz = CONFIG.prizes;
+    if (this.dropped % pz.everyCoins === 0 && this.pieces.prizeCount < pz.maxOnTable) {
+      this.pieces.drop(randomPrize(), Pieces.randomDropX());
+    }
     return true;
+  }
+
+  private credit(v: number): void {
+    this.balance += v;
+    this.won += v;
+    this.hud.setBalance(this.balance, true);
+    this.hud.setWon(this.won, true);
+  }
+
+  private onBonus(id: BonusId): void {
+    this.hud.banner(BONUS_NAMES[id]);
+    this.sound.fanfare();
+    this.stage.shake(CONFIG.fx.shake * 2);
   }
 
   private refill(): void {
@@ -111,28 +151,19 @@ export class Game {
     }
     if (steps === p.maxStepsPerFrame) this.acc = 0; // slow device: drop the backlog instead of spiralling
 
-    this.coins.collectFallen((kind, pos) => this.onCoinExit(kind, pos));
-    this.coins.sync();
+    this.pieces.collectFallen((kind, won, pos) => this.rewards.onExit(kind, won, pos));
+    this.bonus.update(now);
+    this.pieces.sync();
     const pp = this.physics.pusherPosition;
     this.stage.pusher.position.set(pp.x, pp.y, pp.z);
+    this.sparks.update(dt);
     this.updateMarker(dt);
+    this.stage.update(dt);
     this.stage.render();
 
     if (now - this.lastSave > CONFIG.saveEveryMs) { this.lastSave = now; this.save(); }
     requestAnimationFrame(this.frame);
   };
-
-  private onCoinExit(kind: 'won' | 'lost', pos: THREE.Vector3): void {
-    if (kind !== 'won') return;
-    this.won++;
-    this.balance++;
-    this.hud.setBalance(this.balance, true);
-    this.hud.setWon(this.won, true);
-    const s = pos.project(this.stage.camera);
-    this.hud.popup((s.x + 1) / 2 * window.innerWidth, (1 - s.y) / 2 * window.innerHeight, '+1');
-    this.sound.win();
-    navigator.vibrate?.(12);
-  }
 
   private makeMarker(): THREE.Mesh {
     const c = CONFIG.coin;
@@ -153,13 +184,21 @@ export class Game {
   }
 
   private save(): void {
-    saveState({ balance: this.balance, won: this.won, coins: this.coins.poses() });
+    saveState({
+      balance: this.balance, won: this.won, dropped: this.dropped,
+      meter: this.bonus.meter, pieces: this.pieces.save(),
+    });
   }
 
   private exposeQaHooks(): void {
     (window as unknown as Record<string, unknown>).__dozer = {
       drop: (x = 0) => this.dropAt(x),
-      state: () => ({ balance: this.balance, won: this.won, coins: this.coins.count }),
+      prize: (kind: KindId = 'chest', x = 0) => this.pieces.drop(kind, x),
+      bonus: (id?: BonusId) => this.bonus.trigger(id),
+      state: () => ({
+        balance: this.balance, won: this.won, meter: this.bonus.meter, bonus: this.bonus.running,
+        coins: this.pieces.count('coin'), prizes: this.pieces.prizeCount,
+      }),
     };
   }
 }

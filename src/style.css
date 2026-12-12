@@ -44,3 +44,50 @@ html, body {
   animation: rise 0.9s ease-out forwards;
 }
 @keyframes rise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -60px; } }
+
+#meter {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 20px); transform: translateX(-50%);
+  width: 26vw; max-width: 150px; height: 22px; border-radius: 11px; overflow: hidden; pointer-events: none;
+  background: rgba(20, 8, 35, 0.85); border: 1px solid rgba(255, 210, 90, 0.5);
+}
+#meter-fill {
+  position: absolute; inset: 0; width: 0%; transition: width 0.3s ease-out;
+  background: linear-gradient(90deg, #ff4fd8, #ffd75a);
+}
+#meter.full #meter-fill { animation: glow 0.4s ease-in-out infinite alternate; }
+@keyframes glow { from { filter: brightness(1); } to { filter: brightness(1.6); } }
+#meter-label {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+#banner {
+  position: fixed; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; opacity: 0;
+  font-size: 34px; font-weight: 900; color: #fff3b0; letter-spacing: 0.02em; padding: 0 12px;
+  text-shadow: 0 3px 0 #b0420c, 0 0 18px rgba(255, 120, 40, 0.9), 0 0 40px rgba(255, 60, 200, 0.6);
+}
+#banner.show { animation: banner 1.8s ease-out forwards; }
+@keyframes banner {
+  0% { opacity: 0; transform: scale(0.4); }
+  15% { opacity: 1; transform: scale(1.15); }
+  25% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.05) translateY(-20px); }
+}
+#combo {
+  position: fixed; left: 0; right: 0; top: 18%; text-align: center; pointer-events: none; opacity: 0;
+  font-size: 26px; font-weight: 900; color: #6ff0ff; text-shadow: 0 2px 0 #08506e, 0 0 14px rgba(80, 220, 255, 0.9);
+}
+#combo.show { animation: combo 0.9s ease-out forwards; }
+@keyframes combo {
+  0% { opacity: 0; transform: scale(1.6); }
+  20% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+.fly {
+  position: fixed; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+  pointer-events: none; z-index: 1;
+  background: radial-gradient(circle at 35% 30%, #fff6c0, #f6c945 45%, #a8700c);
+  box-shadow: 0 0 8px rgba(255, 210, 80, 0.9);
+}
+.popup.big { font-size: 34px; }

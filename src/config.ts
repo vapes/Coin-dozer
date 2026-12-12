@@ -12,7 +12,7 @@ export const CONFIG = {
 
   table: {
     halfWidth: 3,          // playfield spans x ∈ [-3, 3]
-    backZ: -6.6,           // floor reaches under the retracted pusher
+    backZ: -7.6,           // floor reaches under the retracted pusher
     frontZ: 3,             // coins that fall past this edge are won
     floorThickness: 0.5,
     wallHeight: 3.2,
@@ -21,11 +21,13 @@ export const CONFIG = {
 
   pusher: {
     halfHeight: 0.45,
-    halfDepth: 2,
+    halfDepth: 2.5,
     /** Z of the pusher's front face: oscillates between these two values. */
     frontMin: -2.3,
     frontMax: -0.5,
     periodSec: 3.4,
+    /** How fast speed / stroke follow a change (1/s): keeps the kinematic motion smooth. */
+    easeRate: 1.5,
   },
 
   /** Fixed wall above the pusher top: scrapes coins off the pusher when it retracts. */
@@ -68,6 +70,31 @@ export const CONFIG = {
     volume: 0.35,
   },
 
+  prizes: {
+    /** A prize joins the drop every N coins the player drops. */
+    everyCoins: 12,
+    maxOnTable: 7,
+    startCount: 3,
+    weights: { chip: 6, gem: 3, chest: 1 },
+  },
+
+  bonus: {
+    /** Won value (coins + prize values) that fills the meter and fires a bonus. */
+    meterGoal: 40,
+    rain: { coins: 24, durationMs: 2200 },
+    turbo: { durationMs: 10000, speed: 1.9, extraStroke: 0.7 },
+    prizeRain: { prizes: 2, coins: 6, durationMs: 1200 },
+    bannerMs: 1800,
+  },
+
+  fx: {
+    comboWindowMs: 1400,
+    comboMin: 3,
+    maxFlyers: 14,
+    shake: 0.07,
+    sparks: 320,
+  },
+
   saveEveryMs: 4000,
-  storageKey: 'coin-dozer-state-v1',
+  storageKey: 'coin-dozer-state-v2',
 } as const;

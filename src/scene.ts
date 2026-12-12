@@ -9,6 +9,9 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
   readonly pusher: THREE.Mesh;
+  private readonly camBase = new THREE.Vector3();
+  private readonly camTarget = new THREE.Vector3(0, -0.4, -1.75);
+  private shakeAmount = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance' });
@@ -136,9 +139,30 @@ export class Stage {
     const hFov = 2 * Math.atan(halfWidth / dist);
     const vFov = 2 * Math.atan(Math.tan(hFov / 2) / aspect);
     this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vFov), 42, 80);
-    this.camera.position.set(0, 9.8, 6.6);
-    this.camera.lookAt(0, -0.4, -1.75);
+    this.camBase.set(0, 9.8, 6.6);
+    this.camera.position.copy(this.camBase);
+    this.camera.lookAt(this.camTarget);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Kicks the camera; strength in world units, decays on its own. */
+  shake(strength: number): void {
+    this.shakeAmount = Math.min(0.25, Math.max(this.shakeAmount, strength));
+  }
+
+  update(dt: number): void {
+    if (this.shakeAmount <= 0.001) {
+      if (this.shakeAmount > 0) { this.shakeAmount = 0; this.camera.position.copy(this.camBase); this.camera.lookAt(this.camTarget); }
+      return;
+    }
+    const a = this.shakeAmount;
+    this.camera.position.set(
+      this.camBase.x + (Math.random() - 0.5) * a,
+      this.camBase.y + (Math.random() - 0.5) * a,
+      this.camBase.z - a * 0.6,
+    );
+    this.camera.lookAt(this.camTarget);
+    this.shakeAmount *= Math.exp(-dt * 6);
   }
 
   render(): void {
