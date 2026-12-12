@@ -28,3 +28,7 @@
 | `src/hud.ts`, `src/style.css` | HTML-интерфейс поверх канваса |
 | `src/storage.ts` | Сохранение стола и баланса |
 | `src/textures.ts` | Процедурные текстуры (монета, гурт, сукно, толкатель) |
+
+## Деплой
+
+Каждый пуш в `main` собирает игру и выкладывает её на GitHub Pages (`.github/workflows/deploy.yml`): https://vapes.github.io/coin-dozer/. В настройках Pages источник должен быть **GitHub Actions**.
