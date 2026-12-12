@@ -17,6 +17,15 @@
   <div id="hint">Тапни, чтобы бросить монету</div>
   <button id="refill" hidden>Монеты закончились — взять +30</button>
   <div id="loading">Загрузка…</div>
+  <script>
+    // If the game bundle never starts (network, old browser), say so instead of loading forever.
+    setTimeout(function () {
+      var el = document.getElementById('loading');
+      if (el && !el.classList.contains('done') && el.textContent === 'Загрузка…') {
+        el.textContent = 'Не удалось загрузить игру — обнови страницу';
+      }
+    }, 20000);
+  </script>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>
