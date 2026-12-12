@@ -1,0 +1,73 @@
+/**
+ * Every tunable number of the game in one place.
+ * World units: 1 unit ≈ 2 cm, Y is up, +Z points toward the player (front edge).
+ */
+export const CONFIG = {
+  physics: {
+    gravity: -22,
+    timestep: 1 / 60,
+    maxStepsPerFrame: 3,
+    solverIterations: 6,
+  },
+
+  table: {
+    halfWidth: 3,          // playfield spans x ∈ [-3, 3]
+    backZ: -6.6,           // floor reaches under the retracted pusher
+    frontZ: 3,             // coins that fall past this edge are won
+    floorThickness: 0.5,
+    wallHeight: 3.2,
+    wallThickness: 0.25,
+  },
+
+  pusher: {
+    halfHeight: 0.45,
+    halfDepth: 2,
+    /** Z of the pusher's front face: oscillates between these two values. */
+    frontMin: -2.3,
+    frontMax: -0.5,
+    periodSec: 3.4,
+  },
+
+  /** Fixed wall above the pusher top: scrapes coins off the pusher when it retracts. */
+  backWall: { z: -4.35, thickness: 0.2, gapAbovePusher: 0.03 },
+
+  coin: {
+    radius: 0.38,
+    halfThickness: 0.065,
+    border: 0.02,
+    friction: 0.45,
+    restitution: 0.08,
+    density: 1,
+    linearDamping: 0.15,
+    angularDamping: 0.4,
+    maxCoins: 420,
+  },
+
+  drop: {
+    y: 3.6,
+    z: -3.3,
+    /** How far from the side walls a coin may be dropped. */
+    edgeMargin: 0.45,
+    cooldownMs: 110,
+    jitter: 0.05,
+  },
+
+  start: {
+    balance: 60,
+    tableCoins: 150,
+    settleSteps: 240,
+    refill: 30,
+  },
+
+  /** Coins below this height are removed; counted as won if past table.frontZ. */
+  killY: -1.2,
+
+  sound: {
+    forceThreshold: 30,
+    minGapMs: 35,
+    volume: 0.35,
+  },
+
+  saveEveryMs: 4000,
+  storageKey: 'coin-dozer-state-v1',
+} as const;
