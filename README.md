@@ -31,4 +31,4 @@
 
 ## Деплой
 
-Каждый пуш в `main` собирает игру и выкладывает её на GitHub Pages (`.github/workflows/deploy.yml`): https://vapes.github.io/coin-dozer/. В настройках Pages источник должен быть **GitHub Actions**.
+Каждый пуш в `main` собирает игру и выкладывает её на GitHub Pages (`.github/workflows/deploy.yml`): https://vapes.github.io/Coin-dozer/ (регистр важен). В настройках Pages источник должен быть **GitHub Actions**.
