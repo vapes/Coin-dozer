@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "art": "python3 tools/slice-art.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

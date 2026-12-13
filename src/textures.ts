@@ -77,7 +77,7 @@ export function coinEdgeTexture(): THREE.CanvasTexture {
 export function feltTexture(): THREE.CanvasTexture {
   const S = 512;
   const [c, g] = canvas(S);
-  g.fillStyle = '#3a1660';
+  g.fillStyle = '#5b2a8e';
   g.fillRect(0, 0, S, S);
   g.strokeStyle = 'rgba(255, 255, 255, 0.05)';
   g.lineWidth = 2;

@@ -65,7 +65,6 @@ export class Game {
     this.hud.setWon(this.won);
     this.hud.onRefill(() => this.refill());
     this.bindInput();
-    window.addEventListener('resize', () => this.stage.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     window.addEventListener('pagehide', () => this.save());
     if (import.meta.env.DEV) this.exposeQaHooks();

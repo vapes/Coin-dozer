@@ -1,4 +1,5 @@
 import { CONFIG } from './config';
+import { toScreen, type Layout } from './layout';
 
 /** DOM overlay: counters, bonus meter, banners, combo, "+N" popups, coins flying into the balance. */
 export class Hud {
@@ -11,7 +12,62 @@ export class Hud {
   private readonly meterFill = document.getElementById('meter-fill')!;
   private readonly bannerEl = document.getElementById('banner')!;
   private readonly comboEl = document.getElementById('combo')!;
+  private readonly boardEl = document.getElementById('board') as HTMLImageElement;
   private flyers = 0;
+
+  /** Loads the cabinet board image; resolves when it can be shown (or failed). */
+  loadBoard(): Promise<void> {
+    return new Promise(resolve => {
+      this.boardEl.onload = () => resolve();
+      this.boardEl.onerror = () => resolve();
+      const src = `${import.meta.env.BASE_URL}${CONFIG.skin.image}`;
+      this.boardEl.src = src;
+      (document.getElementById('board-fill') as HTMLImageElement).src = src;
+    });
+  }
+
+  /** Places the board, the counters (inside the board's frames) and the bonus meter. */
+  applyLayout(l: Layout): void {
+    const sk = CONFIG.skin;
+    const b = this.boardEl.style;
+    b.left = `${l.colX}px`;
+    b.top = `${l.boardTop}px`;
+    b.width = `${l.colW}px`;
+    b.height = `${sk.height * l.scale}px`;
+    // blurred copy fills the margins beside a narrowed column
+    document.getElementById('board-fill')!.style.height = `${sk.height * l.scale}px`;
+    const place = (id: string, at: readonly number[], size: number) => {
+      const el = document.getElementById(id)!;
+      const [x, y] = toScreen(l, at[0], at[1]);
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.fontSize = `${size * l.scale}px`;
+    };
+    place('coins-label', sk.coinsLabel, sk.labelSize);
+    place('won-label', sk.wonLabel, sk.labelSize);
+    place('balance', sk.coinsValue, sk.valueSize);
+    place('won', sk.wonValue, sk.valueSize);
+    const m = sk.meter;
+    const [mx, my] = toScreen(l, m.x, m.y);
+    Object.assign(this.meterEl.style, {
+      left: `${mx}px`, top: `${my}px`, width: `${m.w * l.scale}px`, height: `${m.h * l.scale}px`,
+    });
+    document.getElementById('meter-label')!.style.fontSize = `${m.h * l.scale * 0.48}px`;
+  }
+
+  /** Static twinkling stars over the scene (CSS animation only, no per-frame work). */
+  addTwinkles(count: number): void {
+    const box = document.getElementById('twinkles')!;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('i');
+      el.className = 'tw';
+      el.style.left = `${4 + Math.random() * 92}%`;
+      el.style.top = `${30 + Math.random() * 68}%`;
+      el.style.animationDelay = `${-Math.random() * 2.4}s`;
+      el.style.animationDuration = `${1.8 + Math.random() * 1.6}s`;
+      box.appendChild(el);
+    }
+  }
 
   onRefill(cb: () => void): void {
     const fire = (e: Event) => { e.stopPropagation(); e.preventDefault(); cb(); };

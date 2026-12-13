@@ -95,6 +95,30 @@ export const CONFIG = {
     sparks: 320,
   },
 
+  /**
+   * Cabinet skin cut from art/mockup.jpg by tools/slice-art.py. Numbers are mockup pixels;
+   * the board image is scaled to the game column width.
+   */
+  skin: {
+    image: 'art/backboard.jpg',
+    width: 1344,
+    height: 1110,
+    /** Where the 3D pusher top meets the board (bottom of the bulb row). */
+    wallBaseY: 1105,
+    /** Back wall base span: the 3D table width at the back wall is fitted to it. */
+    wallLeftX: 195,
+    wallRightX: 1150,
+    coinsLabel: [340, 741],
+    coinsValue: [341, 823],
+    wonLabel: [1003, 741],
+    wonValue: [1006, 823],
+    labelSize: 40,
+    valueSize: 86,
+    meter: { x: 672, y: 822, w: 250, h: 52 },
+    /** Narrowest screen aspect the column keeps (wider screens get side margins). */
+    maxAspect: 0.52,
+  },
+
   saveEveryMs: 4000,
   storageKey: 'coin-dozer-state-v2',
 } as const;

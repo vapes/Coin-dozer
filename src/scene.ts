@@ -1,20 +1,26 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { buildCabinet, buildPusher } from './cabinet';
 import { CONFIG } from './config';
-import { feltTexture, pusherTexture } from './textures';
+import type { Layout } from './layout';
 
-/** Three.js renderer, camera, lights and the static cabinet meshes (plus the pusher mesh). */
+/**
+ * Three.js renderer (transparent, over the board image), camera, lights and the cabinet meshes.
+ * The camera is fitted so the 3D back wall base lands exactly on the board's bulb row.
+ */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
   readonly pusher: THREE.Mesh;
-  private readonly camBase = new THREE.Vector3();
-  private readonly camTarget = new THREE.Vector3(0, -0.4, -1.75);
+  private readonly shell = document.getElementById('stage')!;
   private shakeAmount = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas, alpha: true, antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance',
+    });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -24,18 +30,17 @@ export class Stage {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
-    this.scene.background = new THREE.Color('#120a1f');
-    this.scene.fog = new THREE.Fog('#120a1f', 16, 30);
 
     this.addLights();
-    this.addCabinet();
-    this.pusher = this.makePusher();
-    this.resize();
+    buildCabinet(this.scene);
+    this.pusher = buildPusher(this.scene);
+    this.camera.position.set(0, 9.8, 6.6);
+    this.camera.lookAt(0, -0.4, -1.75);
   }
 
   private addLights(): void {
-    this.scene.add(new THREE.HemisphereLight('#ffe6c0', '#2a1040', 0.6));
-    const sun = new THREE.DirectionalLight('#fff2d6', 2.2);
+    this.scene.add(new THREE.HemisphereLight('#ffe6f0', '#3a1660', 0.7));
+    const sun = new THREE.DirectionalLight('#fff2d6', 2.1);
     sun.position.set(3, 12, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -45,123 +50,59 @@ export class Stage {
     sun.shadow.normalBias = 0.02;
     sun.target.position.set(0, 0, -1);
     this.scene.add(sun, sun.target);
-    const rim = new THREE.PointLight('#ff4fd8', 12, 14);
-    rim.position.set(0, 4, -6);
-    this.scene.add(rim);
+    const glow = new THREE.PointLight('#ff6fe0', 14, 12);
+    glow.position.set(0, 3, -4);
+    this.scene.add(glow);
   }
 
-  private addCabinet(): void {
-    const t = CONFIG.table;
-    const length = t.frontZ - t.backZ;
-    const midZ = (t.frontZ + t.backZ) / 2;
-
-    const felt = new THREE.MeshStandardMaterial({ map: feltTexture(), roughness: 0.85, metalness: 0 });
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(t.halfWidth * 2, t.floorThickness, length), felt);
-    floor.position.set(0, -t.floorThickness / 2, midZ);
-    floor.receiveShadow = true;
-    this.scene.add(floor);
-
-    const chrome = new THREE.MeshStandardMaterial({ color: '#d8d8e8', metalness: 1, roughness: 0.18 });
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(t.halfWidth * 2 + t.wallThickness * 2, 0.12, 0.12), chrome);
-    edge.position.set(0, -0.06, t.frontZ - 0.06);
-    this.scene.add(edge);
-
-    const glass = new THREE.MeshPhysicalMaterial({
-      color: '#bfa6ff', metalness: 0, roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false,
-    });
-    for (const side of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(t.wallThickness, t.wallHeight, length), glass);
-      wall.position.set(side * (t.halfWidth + t.wallThickness / 2), t.wallHeight / 2, midZ);
-      this.scene.add(wall);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(t.wallThickness + 0.04, 0.1, length), chrome);
-      rail.position.set(wall.position.x, t.wallHeight, midZ);
-      this.scene.add(rail);
-    }
-
-    const bw = CONFIG.backWall;
-    const top = CONFIG.pusher.halfHeight * 2 + bw.gapAbovePusher;
-    const backH = t.wallHeight + 1 - top;
-    const backMat = new THREE.MeshStandardMaterial({ color: '#2b0f4a', metalness: 0.3, roughness: 0.5, emissive: '#3d0b5c', emissiveIntensity: 0.4 });
-    const back = new THREE.Mesh(new THREE.BoxGeometry(t.halfWidth * 2 + t.wallThickness * 2, backH, bw.thickness), backMat);
-    back.position.set(0, top + backH / 2, bw.z);
-    back.castShadow = true;
-    this.scene.add(back);
-    this.addBulbs(top + 0.35, bw.z + bw.thickness / 2 + 0.02);
-
-    const pit = new THREE.Mesh(
-      new THREE.PlaneGeometry(t.halfWidth * 2 + 2, 6),
-      new THREE.MeshBasicMaterial({ color: '#07030c' }),
-    );
-    pit.rotation.x = -Math.PI / 2;
-    pit.position.set(0, -2.5, t.frontZ + 3);
-    this.scene.add(pit);
-  }
-
-  /** A row of glowing bulbs on the back wall (static, no per-frame cost). */
-  private addBulbs(y: number, z: number): void {
-    const geo = new THREE.SphereGeometry(0.09, 12, 8);
-    const colors = ['#ffd75a', '#ff5fd2', '#5fe6ff'];
-    const count = 13;
-    const w = CONFIG.table.halfWidth - 0.3;
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
-      const bulb = new THREE.Mesh(geo, mat);
-      bulb.position.set(-w + (2 * w * i) / (count - 1), y, z);
-      this.scene.add(bulb);
-    }
-  }
-
-  private makePusher(): THREE.Mesh {
-    const { halfWidth } = CONFIG.table;
-    const { halfHeight, halfDepth } = CONFIG.pusher;
-    const front = new THREE.MeshStandardMaterial({ map: pusherTexture(), metalness: 0.2, roughness: 0.4 });
-    const steel = new THREE.MeshStandardMaterial({ color: '#7c7c92', metalness: 0.85, roughness: 0.4 });
-    // BoxGeometry material order: +x, -x, +y, -y, +z (front), -z
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry((halfWidth - 0.02) * 2, halfHeight * 2, halfDepth * 2),
-      [steel, steel, steel, steel, front, steel],
-    );
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
-    return mesh;
-  }
-
-  /** Fits the table width into a portrait (or landscape) screen. */
-  resize(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+  /**
+   * Fits the camera to the board: the table width at the back wall base matches the board's
+   * wall base span (field of view), and that base lands on the board's bulb row (view offset).
+   */
+  resize(l: Layout): void {
+    const { width: w, height: h } = l;
+    const sk = CONFIG.skin;
     this.renderer.setSize(w, h, false);
-    const aspect = w / h;
-    this.camera.aspect = aspect;
-    const halfWidth = CONFIG.table.halfWidth + 0.6;
-    const dist = 11.5;
-    const hFov = 2 * Math.atan(halfWidth / dist);
-    const vFov = 2 * Math.atan(Math.tan(hFov / 2) / aspect);
-    this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vFov), 42, 80);
-    this.camBase.set(0, 9.8, 6.6);
-    this.camera.position.copy(this.camBase);
-    this.camera.lookAt(this.camTarget);
+    this.camera.aspect = w / h;
+    this.camera.clearViewOffset();
+    this.camera.updateMatrixWorld();
+
+    const base = new THREE.Vector3(
+      CONFIG.table.halfWidth,
+      CONFIG.pusher.halfHeight * 2 + CONFIG.backWall.gapAbovePusher,
+      CONFIG.backWall.z + CONFIG.backWall.thickness / 2,
+    );
+    const leftPx = l.colX + sk.wallLeftX * l.scale;
+    const rightPx = l.colX + sk.wallRightX * l.scale;
+    const targetNdc = (rightPx - leftPx) / w; // half span in NDC = (span / w * 2) / 2
+    let lo = 10, hi = 120;
+    for (let i = 0; i < 30; i++) {
+      this.camera.fov = (lo + hi) / 2;
+      this.camera.updateProjectionMatrix();
+      const ndc = base.clone().project(this.camera).x;
+      if (ndc > targetNdc) lo = this.camera.fov; else hi = this.camera.fov;
+    }
+
+    const p = base.clone().project(this.camera);
+    const baseY = ((1 - p.y) / 2) * h;
+    const wantY = l.boardTop + sk.wallBaseY * l.scale;
+    const offsetX = -((leftPx + rightPx) / 2 - w / 2);
+    this.camera.setViewOffset(w, h, offsetX, -(wantY - baseY), w, h);
     this.camera.updateProjectionMatrix();
   }
 
-  /** Kicks the camera; strength in world units, decays on its own. */
+  /** Screen shake of the whole stage (board + canvas move together, so they stay aligned). */
   shake(strength: number): void {
     this.shakeAmount = Math.min(0.25, Math.max(this.shakeAmount, strength));
   }
 
   update(dt: number): void {
-    if (this.shakeAmount <= 0.001) {
-      if (this.shakeAmount > 0) { this.shakeAmount = 0; this.camera.position.copy(this.camBase); this.camera.lookAt(this.camTarget); }
+    if (this.shakeAmount <= 0.002) {
+      if (this.shakeAmount > 0) { this.shakeAmount = 0; this.shell.style.transform = ''; }
       return;
     }
-    const a = this.shakeAmount;
-    this.camera.position.set(
-      this.camBase.x + (Math.random() - 0.5) * a,
-      this.camBase.y + (Math.random() - 0.5) * a,
-      this.camBase.z - a * 0.6,
-    );
-    this.camera.lookAt(this.camTarget);
+    const px = this.shakeAmount * 60;
+    this.shell.style.transform = `translate(${(Math.random() - 0.5) * px}px, ${(Math.random() - 0.5) * px}px)`;
     this.shakeAmount *= Math.exp(-dt * 6);
   }
 
